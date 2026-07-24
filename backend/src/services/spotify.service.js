@@ -112,9 +112,77 @@ const playTrack = async (uri) => {
   }
 };
 
+const getPlaybackState = async () => {
+  const token = await getValidSpotifyToken();
+  if (!token) return null;
+  
+  try {
+    const res = await axios.get('https://api.spotify.com/v1/me/player', {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    // Se não tiver nada tocando e o app estiver fechado, retorna 204 No Content
+    if (res.status === 204 || !res.data) return null;
+    return res.data;
+  } catch (err) {
+    console.error('Erro ao buscar estado do player:', err.response?.data || err.message);
+    return null;
+  }
+};
+
+const pauseTrack = async () => {
+  const token = await getValidSpotifyToken();
+  if (!token) return false;
+  try {
+    await axios.put('https://api.spotify.com/v1/me/player/pause', {}, { headers: { 'Authorization': `Bearer ${token}` } });
+    return true;
+  } catch (e) { return false; }
+};
+
+const resumeTrack = async () => {
+  const token = await getValidSpotifyToken();
+  if (!token) return false;
+  try {
+    await axios.put('https://api.spotify.com/v1/me/player/play', {}, { headers: { 'Authorization': `Bearer ${token}` } });
+    return true;
+  } catch (e) { return false; }
+};
+
+const previousTrack = async () => {
+  const token = await getValidSpotifyToken();
+  if (!token) return false;
+  try {
+    await axios.post('https://api.spotify.com/v1/me/player/previous', {}, { headers: { 'Authorization': `Bearer ${token}` } });
+    return true;
+  } catch (e) { return false; }
+};
+
+const seekTrack = async (positionMs) => {
+  const token = await getValidSpotifyToken();
+  if (!token) return false;
+  try {
+    await axios.put(`https://api.spotify.com/v1/me/player/seek?position_ms=${positionMs}`, {}, { headers: { 'Authorization': `Bearer ${token}` } });
+    return true;
+  } catch (e) { return false; }
+};
+
+const setVolume = async (volumePercent) => {
+  const token = await getValidSpotifyToken();
+  if (!token) return false;
+  try {
+    await axios.put(`https://api.spotify.com/v1/me/player/volume?volume_percent=${volumePercent}`, {}, { headers: { 'Authorization': `Bearer ${token}` } });
+    return true;
+  } catch (e) { return false; }
+};
+
 module.exports = {
   getTokens,
   setTokens,
   getValidSpotifyToken,
-  playTrack
+  playTrack,
+  getPlaybackState,
+  pauseTrack,
+  resumeTrack,
+  previousTrack,
+  seekTrack,
+  setVolume
 };

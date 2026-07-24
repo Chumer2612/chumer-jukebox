@@ -20,8 +20,8 @@ export default function Dashboard() {
   const [isCheckingConnection, setIsCheckingConnection] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [progress, setProgress] = useState(0);
-
   const [toastMessage, setToastMessage] = useState(null);
+  const [isAppReady, setIsAppReady] = useState(false);
 
   const showToast = (message) => {
     setToastMessage(message);
@@ -34,6 +34,7 @@ export default function Dashboard() {
     socket.on('state-update', (state) => {
       setQueue(state.queue);
       setCurrentSong(state.currentSong);
+      setIsAppReady(true);
     });
 
     fetch(`${BACKEND_URL}/api/spotify/token`)
@@ -46,7 +47,13 @@ export default function Dashboard() {
       setIsAdmin(true);
     }
 
-    return () => socket.off('state-update');
+    // Fallback caso o backend demore a responder
+    const timeout = setTimeout(() => setIsAppReady(true), 3000);
+
+    return () => {
+      socket.off('state-update');
+      clearTimeout(timeout);
+    };
   }, []);
 
   // Timer inteligente usando polling
@@ -129,6 +136,15 @@ export default function Dashboard() {
   };
 
   const formatTime = (secs) => `${Math.floor(secs / 60)}:${Math.floor(secs % 60).toString().padStart(2, '0')}`;
+
+  if (!isAppReady) {
+    return (
+      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
+        <Music size={48} className="pulse-anim" style={{ marginBottom: '1rem' }} />
+        <h2>Sintonizando a Jukebox...</h2>
+      </div>
+    );
+  }
 
   return (
     <div className="app-container">

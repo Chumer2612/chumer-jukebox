@@ -82,20 +82,27 @@ export default function Player() {
   }, []);
 
   // Quando o currentSong mudar, tocar a música na respectiva plataforma
+  const lastPlayedRef = useRef(null);
+
   useEffect(() => {
     if (!currentSong) {
       if (playerRef.current) playerRef.current.pause();
+      lastPlayedRef.current = null;
       return;
     }
 
-    if (currentSong.source === 'spotify' && spotifyDeviceId) {
-      fetch(`${BACKEND_URL}/api/spotify/play`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.url })
-      }).catch(console.error);
+    // Só manda o Spotify tocar se for uma música NOVA, para evitar reiniciar do zero ao atualizar a fila
+    if (lastPlayedRef.current !== currentSong.id) {
+      lastPlayedRef.current = currentSong.id;
+      
+      if (currentSong.source === 'spotify' && spotifyDeviceId) {
+        fetch(`${BACKEND_URL}/api/spotify/play`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.url })
+        }).catch(console.error);
+      }
     }
-
 
   }, [currentSong, spotifyDeviceId]);
 

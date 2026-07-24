@@ -91,8 +91,13 @@ export default function Dashboard() {
     } finally { setIsSearching(false); }
   };
 
+  const [isAdding, setIsAdding] = useState(false);
+
   const handleAddToQueue = async (song) => {
     if (!userName.trim()) return showToast('Digite seu nome primeiro!');
+    if (isAdding) return; // Proteção contra spam de cliques
+
+    setIsAdding(true);
     try {
       let res;
       try {
@@ -101,6 +106,9 @@ export default function Dashboard() {
           body: JSON.stringify({ song, requestedBy: userName })
         });
       } catch (e) {
+        // Se a conexão foi derrubada (Firewall), espera 500ms antes de tentar de novo
+        // para dar tempo do navegador abrir uma rota TCP limpa.
+        await new Promise(resolve => setTimeout(resolve, 500));
         res = await fetch(`${BACKEND_URL}/api/queue`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ song, requestedBy: userName })
@@ -109,7 +117,12 @@ export default function Dashboard() {
       const data = await res.json();
       if (res.ok) { showToast('Adicionada à fila!'); setSearchResults([]); setSearchQuery(''); } 
       else showToast(`Erro: ${data.error}`);
-    } catch (err) { console.error(err); }
+    } catch (err) { 
+      console.error(err);
+      showToast('Erro de conexão ao adicionar música.');
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   const handleAdminAuth = () => {
@@ -187,7 +200,9 @@ export default function Dashboard() {
                       <div className="song-artist">{song.artist}</div>
                       <div className="song-meta">{formatTime(song.durationSeconds)}</div>
                     </div>
-                    <button className="btn btn-outline" onClick={() => handleAddToQueue(song)}>Pedir</button>
+                    <button className="btn btn-outline" onClick={() => handleAddToQueue(song)} disabled={isAdding}>
+                      {isAdding ? '...' : 'Pedir'}
+                    </button>
                   </div>
                 ))}
               </div>

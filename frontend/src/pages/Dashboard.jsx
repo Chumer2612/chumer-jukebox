@@ -170,6 +170,11 @@ export default function Dashboard() {
             </div>
           </div>
         </aside>
+        <div style={{ marginTop: '2rem', textAlign: 'center' }}>
+          <a href={`${BACKEND_URL}/api/spotify/login`} style={{ color: '#1db954', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 'bold' }}>
+            [Streamer] Conectar Spotify Premium
+          </a>
+        </div>
       </div>
     </div>
   );

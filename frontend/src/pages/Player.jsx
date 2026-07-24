@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import YouTube from 'react-youtube';
 
@@ -10,19 +10,11 @@ const socket = io(BACKEND_URL);
 
 export default function Player() {
   const [currentSong, setCurrentSong] = useState(null);
+  const [spotifyDeviceId, setSpotifyDeviceId] = useState(null);
+  const playerRef = useRef(null); // Instância do Player do Spotify
 
-  useEffect(() => {
-    socket.on('state-update', (state) => {
-      setCurrentSong(state.currentSong);
-    });
-
-    return () => {
-      socket.off('state-update');
-    };
-  }, []);
-
-  const handleVideoEnd = async () => {
-    // Quando o vídeo acabar, chama o endpoint /skip do backend para ir para a próxima
+  // Função para pular para a próxima música
+  const playNext = async () => {
     try {
       await fetch(`${BACKEND_URL}/api/skip`, { method: 'POST' });
     } catch (err) {
@@ -30,18 +22,93 @@ export default function Player() {
     }
   };
 
+  useEffect(() => {
+    socket.on('state-update', (state) => {
+      setCurrentSong(state.currentSong);
+    });
+
+    return () => socket.off('state-update');
+  }, []);
+
+  // Inicializa o Spotify SDK
+  useEffect(() => {
+    const initSpotify = async () => {
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/spotify/token`);
+        const data = await res.json();
+        if (!data.token) return;
+
+        const script = document.createElement('script');
+        script.src = 'https://sdk.scdn.co/spotify-player.js';
+        script.async = true;
+        document.body.appendChild(script);
+
+        window.onSpotifyWebPlaybackSDKReady = () => {
+          const player = new window.Spotify.Player({
+            name: 'Chumer Jukebox OBS',
+            getOAuthToken: cb => { cb(data.token); },
+            volume: 1.0
+          });
+
+          player.addListener('ready', ({ device_id }) => {
+            console.log('Spotify pronto no device:', device_id);
+            setSpotifyDeviceId(device_id);
+          });
+
+          player.addListener('not_ready', ({ device_id }) => {
+            console.log('Device ID ficou offline', device_id);
+          });
+
+          player.addListener('player_state_changed', (state) => {
+            if (!state) return;
+            // Se pausou e a track está no final (posição 0 e não está tocando depois de ter tocado)
+            // A API de state changed do Spotify é meio chata para detectar fim exato, 
+            // mas o state.paused e state.position === 0 ou próximo a duration indica fim.
+            if (state.paused && state.position === 0 && state.restrictions.disallow_resuming_reasons && state.restrictions.disallow_resuming_reasons.length > 0) {
+              // Música terminou
+              playNext();
+            }
+          });
+
+          player.connect();
+          playerRef.current = player;
+        };
+      } catch (err) {
+        console.error('Erro ao inicializar Spotify:', err);
+      }
+    };
+
+    initSpotify();
+  }, []);
+
+  // Quando o currentSong mudar, tocar a música na respectiva plataforma
+  useEffect(() => {
+    if (!currentSong) {
+      if (playerRef.current) playerRef.current.pause();
+      return;
+    }
+
+    if (currentSong.source === 'spotify' && spotifyDeviceId) {
+      fetch(`${BACKEND_URL}/api/spotify/play`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.sourceId })
+      }).catch(console.error);
+    }
+  }, [currentSong, spotifyDeviceId]);
+
   if (!currentSong) return null;
 
   return (
     <div className="obs-player">
-      {/* O Player invisível ou minimizado */}
+      {/* Player do YouTube (Invisível) */}
       <div style={{ position: 'absolute', opacity: 0.01, pointerEvents: 'none' }}>
         {currentSong.source === 'youtube' && (
           <YouTube 
             videoId={currentSong.sourceId} 
             opts={{ playerVars: { autoplay: 1, controls: 0 } }} 
-            onEnd={handleVideoEnd}
-            onError={handleVideoEnd} // Pula se der erro de direitos autorais
+            onEnd={playNext}
+            onError={playNext}
           />
         )}
       </div>

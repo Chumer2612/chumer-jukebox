@@ -26,6 +26,8 @@ module.exports = (io) => {
     }
 
     if (song) {
+      song.startedAt = Date.now(); // Grava o momento que começou a tocar
+
       if (song.source === 'spotify') {
         await spotifyService.playTrack(song.url);
       }
@@ -60,6 +62,11 @@ module.exports = (io) => {
   });
 
   router.post('/skip', (req, res) => {
+    const { password } = req.body;
+    if (password !== '@rthuR2612') {
+      return res.status(401).json({ error: 'Senha incorreta ou ausente.' });
+    }
+
     queueService.playNext();
     playCurrentSong();
     broadcastState();

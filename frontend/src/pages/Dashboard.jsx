@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-import { Search, Play, Music, ListMusic, User } from 'lucide-react';
+import { Search, Play, Music, ListMusic, User, Lock, Unlock } from 'lucide-react';
 
 // Conecta ao backend (porta 4000 de acordo com a Regra Global)
 let BACKEND_URL = `http://${window.location.hostname}:4000`;
@@ -17,8 +17,9 @@ export default function Dashboard() {
   const [userName, setUserName] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
-
   const [isCheckingConnection, setIsCheckingConnection] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     socket.on('state-update', (state) => {
@@ -41,6 +42,21 @@ export default function Dashboard() {
       socket.off('state-update');
     };
   }, []);
+
+  // Timer para o progresso da música
+  useEffect(() => {
+    if (!currentSong || !currentSong.startedAt) {
+      setProgress(0);
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - currentSong.startedAt) / 1000);
+      setProgress(Math.min(elapsed, currentSong.durationSeconds));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [currentSong]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -87,9 +103,42 @@ export default function Dashboard() {
     }
   };
 
+  const handleAdminAuth = () => {
+    if (isAdmin) {
+      setIsAdmin(false);
+      return;
+    }
+    
+    const pwd = prompt('Digite a senha de Streamer:');
+    if (pwd === '@rthuR2612') {
+      setIsAdmin(true);
+    } else if (pwd !== null) {
+      alert('Senha incorreta!');
+    }
+  };
+
+  const formatTime = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = Math.floor(secs % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div className="app-container">
-      <header style={{ textAlign: 'center', marginBottom: '2rem' }}>
+      <header style={{ textAlign: 'center', marginBottom: '2rem', position: 'relative' }}>
+        <button 
+          onClick={handleAdminAuth}
+          style={{ 
+            position: 'absolute', top: 0, right: 0, 
+            background: 'none', border: 'none', 
+            color: isAdmin ? '#1db954' : 'rgba(255,255,255,0.3)', 
+            cursor: 'pointer' 
+          }}
+          title={isAdmin ? "Modo Streamer Ativo (Sair)" : "Acesso Restrito"}
+        >
+          {isAdmin ? <Unlock size={24} /> : <Lock size={24} />}
+        </button>
+
         <h1 className="animate-fade-in">Live Song Requests</h1>
         <p style={{ color: 'var(--text-muted)' }}>Escolha as próximas músicas da live!</p>
       </header>
@@ -133,12 +182,12 @@ export default function Dashboard() {
               <div style={{ marginTop: '1.5rem' }} className="animate-fade-in">
                 <h3>Resultados</h3>
                 {searchResults.map((song) => (
-                  <div key={song.sourceId} className="song-item">
+                  <div key={song.id || Math.random()} className="song-item">
                     <img src={song.thumbnail} alt={song.title} />
                     <div className="song-info">
                       <div className="song-title">{song.title}</div>
                       <div className="song-artist">{song.artist}</div>
-                      <div className="song-meta">{song.source} • {Math.floor(song.durationSeconds / 60)}:{(song.durationSeconds % 60).toString().padStart(2, '0')}</div>
+                      <div className="song-meta">{song.source} • {formatTime(song.durationSeconds)}</div>
                     </div>
                     <button className="btn btn-outline" onClick={() => handleAddToQueue(song)}>
                       Pedir
@@ -162,16 +211,40 @@ export default function Dashboard() {
                   style={{ width: '100%', borderRadius: '8px', marginBottom: '1rem', boxShadow: '0 4px 12px rgba(0,0,0,0.5)' }} 
                 />
                 <h3 style={{ marginBottom: '0.25rem', fontSize: '1.1rem' }}>{currentSong.title}</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Pedido por: <strong style={{ color: 'var(--primary)' }}>{currentSong.requestedBy}</strong></p>
-                <button 
-                  className="btn btn-outline" 
-                  style={{ marginTop: '1rem', width: '100%', borderColor: '#ff4444', color: '#ff4444' }}
-                  onClick={async () => {
-                    await fetch(`${BACKEND_URL}/api/queue/skip`, { method: 'POST' });
-                  }}
-                >
-                  Pular Música ⏭️
-                </button>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '1rem' }}>
+                  Pedido por: <strong style={{ color: 'var(--primary)' }}>{currentSong.requestedBy}</strong>
+                </p>
+
+                {/* Progress Bar */}
+                <div style={{ width: '100%', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', height: '6px', overflow: 'hidden', marginBottom: '0.5rem' }}>
+                  <div style={{ 
+                    height: '100%', 
+                    background: 'var(--primary)', 
+                    width: `${(progress / currentSong.durationSeconds) * 100}%`,
+                    transition: 'width 1s linear'
+                  }}></div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span>{formatTime(progress)}</span>
+                  <span>{formatTime(currentSong.durationSeconds)}</span>
+                </div>
+
+                {isAdmin && (
+                  <button 
+                    className="btn btn-outline" 
+                    style={{ marginTop: '1rem', width: '100%', borderColor: '#ff4444', color: '#ff4444' }}
+                    onClick={async () => {
+                      const res = await fetch(`${BACKEND_URL}/api/queue/skip`, { 
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password: '@rthuR2612' })
+                      });
+                      if (!res.ok) alert('Acesso negado!');
+                    }}
+                  >
+                    Pular Música ⏭️
+                  </button>
+                )}
               </div>
             ) : (
               <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem 0' }}>Nenhuma música tocando.</p>
@@ -199,7 +272,7 @@ export default function Dashboard() {
         </aside>
       </div>
 
-      {!isCheckingConnection && !isConnected && (
+      {isAdmin && !isCheckingConnection && !isConnected && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
           <a href={`${BACKEND_URL}/api/spotify/login`} style={{ color: '#1db954', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 'bold' }}>
             [Streamer] Conectar Spotify Premium

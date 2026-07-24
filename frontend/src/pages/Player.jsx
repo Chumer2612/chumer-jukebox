@@ -16,7 +16,7 @@ export default function Player() {
   // Função para pular para a próxima música
   const playNext = async () => {
     try {
-      await fetch(`${BACKEND_URL}/api/skip`, { method: 'POST' });
+      await fetch(`${BACKEND_URL}/api/queue/skip`, { method: 'POST' });
     } catch (err) {
       console.error(err);
     }
@@ -92,63 +92,17 @@ export default function Player() {
       fetch(`${BACKEND_URL}/api/spotify/play`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.sourceId })
+        body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.url })
       }).catch(console.error);
     }
 
-    if (currentSong.source === 'soundcloud') {
-      const initSC = () => {
-        if (!window.SC) return;
-        const iframeElement = document.getElementById('sc-widget');
-        if (iframeElement) {
-          const widget = window.SC.Widget(iframeElement);
-          widget.bind(window.SC.Widget.Events.FINISH, () => {
-             playNext();
-          });
-        }
-      };
-      
-      if (!window.SC) {
-        const scScript = document.createElement('script');
-        scScript.src = 'https://w.soundcloud.com/player/api.js';
-        scScript.onload = initSC;
-        document.body.appendChild(scScript);
-      } else {
-        setTimeout(initSC, 500);
-      }
-    }
+
   }, [currentSong, spotifyDeviceId]);
 
   if (!currentSong) return null;
 
   return (
     <div className="obs-player">
-      {/* Player do YouTube (Invisível) */}
-      <div style={{ position: 'absolute', opacity: 0.01, pointerEvents: 'none' }}>
-        {currentSong.source === 'youtube' && (
-          <YouTube 
-            videoId={currentSong.sourceId} 
-            opts={{ playerVars: { autoplay: 1, controls: 0 } }} 
-            onEnd={playNext}
-            onError={playNext}
-          />
-        )}
-      </div>
-
-      {/* Player do SoundCloud (Invisível) */}
-      <div style={{ position: 'absolute', opacity: 0.01, pointerEvents: 'none' }}>
-        {currentSong.source === 'soundcloud' && (
-          <iframe 
-            id="sc-widget"
-            width="100%" 
-            height="166" 
-            scrolling="no" 
-            frameBorder="no" 
-            allow="autoplay" 
-            src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(currentSong.sourceId)}&auto_play=true`}
-          ></iframe>
-        )}
-      </div>
 
       <div 
         className="glass-panel animate-fade-in" 

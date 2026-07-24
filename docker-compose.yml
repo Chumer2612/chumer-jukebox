@@ -11,10 +11,10 @@ services:
       - "4000:4000"
     environment:
       - PORT=4000
-      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY}
-      - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID}
-      - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
-      - SPOTIFY_REDIRECT_URI=${SPOTIFY_REDIRECT_URI}
+      - YOUTUBE_API_KEY=AIzaSyD9vQBudDxsmVcoygYyhLBeLIGrnS87Gvw
+      - SPOTIFY_CLIENT_ID=8f6ff5f5250b4a66a8ebe2a875121ccf
+      - SPOTIFY_CLIENT_SECRET=1abbc46144fb41b2ae12c30e48d34584
+      - SPOTIFY_REDIRECT_URI=https://api.jukebox.chumer.online/api/spotify/callback
     networks:
       - chumer-network
 

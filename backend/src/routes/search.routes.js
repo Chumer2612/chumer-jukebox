@@ -22,7 +22,7 @@ router.get('/', async (req, res) => {
           id: t.id,
           title: t.name,
           artist: t.artists.map(a => a.name).join(', '),
-          duration: Math.floor(t.duration_ms / 1000),
+          durationSeconds: Math.floor(t.duration_ms / 1000),
           thumbnail: t.album.images[0]?.url,
           source: 'spotify',
           url: t.uri // Usamos a URI para o Player oficial do Spotify
@@ -33,7 +33,7 @@ router.get('/', async (req, res) => {
       }
     }
 
-    res.json(results);
+    res.json({ results });
   } catch (error) {
     console.error('Erro na pesquisa:', error);
     res.status(500).json({ error: 'Erro ao buscar músicas' });

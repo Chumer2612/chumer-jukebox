@@ -16,12 +16,23 @@ export default function Dashboard() {
   const [searchResults, setSearchResults] = useState([]);
   const [userName, setUserName] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
     socket.on('state-update', (state) => {
       setQueue(state.queue);
       setCurrentSong(state.currentSong);
     });
+
+    // Checa se o Spotify já está conectado
+    fetch(`${BACKEND_URL}/api/spotify/token`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.token) {
+          setIsConnected(true);
+        }
+      })
+      .catch(err => console.error('Erro ao checar spotify:', err));
 
     return () => {
       socket.off('state-update');
@@ -35,12 +46,16 @@ export default function Dashboard() {
     setIsSearching(true);
     try {
       const res = await fetch(`${BACKEND_URL}/api/search?q=${encodeURIComponent(searchQuery)}`);
+      if (!res.ok) throw new Error('Falha na resposta do servidor');
       const data = await res.json();
-      setSearchResults(data.results);
+      setSearchResults(data.results || []);
     } catch (err) {
       console.error(err);
+      alert('Erro ao buscar a música. Verifique se o Spotify está conectado.');
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
     }
-    setIsSearching(false);
   };
 
   const handleAddToQueue = async (song) => {
@@ -170,12 +185,15 @@ export default function Dashboard() {
             </div>
           </div>
         </aside>
+      </div>
+
+      {!isConnected && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
           <a href={`${BACKEND_URL}/api/spotify/login`} style={{ color: '#1db954', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 'bold' }}>
             [Streamer] Conectar Spotify Premium
           </a>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -64,13 +64,23 @@ export default function Dashboard() {
     
     setIsSearching(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/api/search?q=${encodeURIComponent(searchQuery)}`);
+      let res;
+      try {
+        res = await fetch(`${BACKEND_URL}/api/search?q=${encodeURIComponent(searchQuery)}`);
+      } catch (networkError) {
+        // Se a conexão foi derrubada por inatividade (idle timeout), o navegador
+        // joga um TypeError e recusa a conexão. Tentamos mais uma vez para forçar
+        // o navegador a abrir uma nova conexão TCP fresca.
+        console.warn('Falha na primeira tentativa de busca. Tentando novamente...', networkError);
+        res = await fetch(`${BACKEND_URL}/api/search?q=${encodeURIComponent(searchQuery)}`);
+      }
+
       if (!res.ok) throw new Error('Falha na resposta do servidor');
       const data = await res.json();
       setSearchResults(data.results || []);
     } catch (err) {
       console.error(err);
-      alert('Erro ao buscar a música. Verifique se o Spotify está conectado.');
+      alert('Erro ao buscar a música. Verifique se o Spotify está conectado e se a internet está estável.');
       setSearchResults([]);
     } finally {
       setIsSearching(false);
@@ -84,11 +94,21 @@ export default function Dashboard() {
     }
     
     try {
-      const res = await fetch(`${BACKEND_URL}/api/queue`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ song, requestedBy: userName })
-      });
+      let res;
+      try {
+        res = await fetch(`${BACKEND_URL}/api/queue`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ song, requestedBy: userName })
+        });
+      } catch (networkError) {
+        console.warn('Falha na conexão ao adicionar à fila. Tentando novamente...', networkError);
+        res = await fetch(`${BACKEND_URL}/api/queue`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ song, requestedBy: userName })
+        });
+      }
       
       const data = await res.json();
       if (res.ok) {

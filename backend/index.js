@@ -266,7 +266,8 @@ app.get('/api/search', async (req, res) => {
 
     // Busca no SoundCloud
     try {
-      const scResultsList = await scClient.search(q, 'track');
+      let scResultsList = await scClient.search(q, 'track');
+      if (!Array.isArray(scResultsList)) scResultsList = [];
       // Pega os top 5
       const scTop = scResultsList.slice(0, 5);
       for (const track of scTop) {

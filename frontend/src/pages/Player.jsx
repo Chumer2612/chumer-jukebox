@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
+import YouTube from 'react-youtube';
 
 const BACKEND_URL = `http://${window.location.hostname}:4000`;
 const socket = io(BACKEND_URL);
@@ -17,10 +18,31 @@ export default function Player() {
     };
   }, []);
 
-  if (!currentSong) return null; // Retorna null para ficar totalmente invisível no OBS quando não tiver música
+  const handleVideoEnd = async () => {
+    // Quando o vídeo acabar, chama o endpoint /skip do backend para ir para a próxima
+    try {
+      await fetch(`${BACKEND_URL}/api/skip`, { method: 'POST' });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  if (!currentSong) return null;
 
   return (
     <div className="obs-player">
+      {/* O Player invisível ou minimizado */}
+      <div style={{ position: 'absolute', opacity: 0.01, pointerEvents: 'none' }}>
+        {currentSong.source === 'youtube' && (
+          <YouTube 
+            videoId={currentSong.sourceId} 
+            opts={{ playerVars: { autoplay: 1, controls: 0 } }} 
+            onEnd={handleVideoEnd}
+            onError={handleVideoEnd} // Pula se der erro de direitos autorais
+          />
+        )}
+      </div>
+
       <div 
         className="glass-panel animate-fade-in" 
         style={{ 
@@ -29,7 +51,8 @@ export default function Player() {
           gap: '1rem',
           maxWidth: '450px',
           padding: '1rem',
-          background: 'rgba(15, 23, 42, 0.85)' // Mais escuro para destacar no OBS
+          background: 'rgba(15, 23, 42, 0.85)',
+          boxShadow: '0 8px 32px 0 rgba(0,0,0,0.8)'
         }}
       >
         <img 

@@ -81,33 +81,52 @@ app.get('/api/state', (req, res) => {
   res.status(200).json({ queue, currentSong });
 });
 
-// Buscar (Mock Temporário para as APIs reais)
+// Buscar Músicas
 app.get('/api/search', async (req, res) => {
   const { q } = req.query;
   if (!q) return res.status(400).json({ error: 'Query is required' });
 
-  // TODO: Implementar busca real no Youtube/Spotify
-  // Retornando mock
-  const results = [
-    {
-      sourceId: 'dQw4w9WgXcQ',
-      source: 'youtube',
-      title: `Resultado para: ${q} (YouTube)`,
-      artist: 'Artista Fictício',
-      thumbnail: 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
-      durationSeconds: 212
-    },
-    {
-      sourceId: 'dummy-spotify',
-      source: 'spotify',
-      title: `Resultado para: ${q} (Spotify)`,
-      artist: 'Artista Fictício',
-      thumbnail: 'https://placehold.co/150',
-      durationSeconds: 180
-    }
-  ];
+  try {
+    const results = [];
 
-  res.status(200).json({ results });
+    // Busca no YouTube (se houver API Key)
+    if (process.env.YOUTUBE_API_KEY) {
+      const ytResponse = await fetch(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=5&q=${encodeURIComponent(q + ' music')}&type=video&videoCategoryId=10&key=${process.env.YOUTUBE_API_KEY}`
+      );
+      const ytData = await ytResponse.json();
+
+      if (ytData.items) {
+        for (const item of ytData.items) {
+          results.push({
+            sourceId: item.id.videoId,
+            source: 'youtube',
+            title: item.snippet.title,
+            artist: item.snippet.channelTitle,
+            thumbnail: item.snippet.thumbnails.high.url,
+            // A duração requer outra chamada à API (videos), mas para não gastar muita cota na busca, 
+            // podemos fixar um valor temporário, ou pegar depois. Para simplificar, deixamos 0 na busca.
+            durationSeconds: 0 
+          });
+        }
+      }
+    } else {
+      // Mock se não tiver chave (para não quebrar a interface)
+      results.push({
+        sourceId: 'dQw4w9WgXcQ',
+        source: 'youtube',
+        title: `[MOCK] Configure a YOUTUBE_API_KEY`,
+        artist: 'Artista Fictício',
+        thumbnail: 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+        durationSeconds: 212
+      });
+    }
+
+    res.status(200).json({ results });
+  } catch (error) {
+    console.error('Search error:', error);
+    res.status(500).json({ error: 'Erro ao buscar músicas' });
+  }
 });
 
 // Socket.IO

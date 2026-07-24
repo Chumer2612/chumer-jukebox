@@ -9,6 +9,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+const SoundCloud = require('soundcloud-scraper');
+const scClient = new SoundCloud.Client();
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
@@ -259,6 +262,23 @@ app.get('/api/search', async (req, res) => {
           durationSeconds: 212
         });
       }
+    // Busca no SoundCloud
+    try {
+      const scResultsList = await scClient.search(q, 'track');
+      // Pega os top 5
+      const scTop = scResultsList.slice(0, 5);
+      for (const track of scTop) {
+        results.push({
+          sourceId: track.url, // URL completa da música para o widget
+          source: 'soundcloud',
+          title: track.title,
+          artist: track.author.name,
+          thumbnail: track.thumbnail || 'https://placehold.co/150',
+          durationSeconds: Math.floor(track.duration / 1000)
+        });
+      }
+    } catch (e) {
+      console.error('Erro ao buscar no SoundCloud', e.message);
     }
 
     res.status(200).json({ results });

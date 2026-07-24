@@ -95,6 +95,28 @@ export default function Player() {
         body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.sourceId })
       }).catch(console.error);
     }
+
+    if (currentSong.source === 'soundcloud') {
+      const initSC = () => {
+        if (!window.SC) return;
+        const iframeElement = document.getElementById('sc-widget');
+        if (iframeElement) {
+          const widget = window.SC.Widget(iframeElement);
+          widget.bind(window.SC.Widget.Events.FINISH, () => {
+             playNext();
+          });
+        }
+      };
+      
+      if (!window.SC) {
+        const scScript = document.createElement('script');
+        scScript.src = 'https://w.soundcloud.com/player/api.js';
+        scScript.onload = initSC;
+        document.body.appendChild(scScript);
+      } else {
+        setTimeout(initSC, 500);
+      }
+    }
   }, [currentSong, spotifyDeviceId]);
 
   if (!currentSong) return null;
@@ -110,6 +132,21 @@ export default function Player() {
             onEnd={playNext}
             onError={playNext}
           />
+        )}
+      </div>
+
+      {/* Player do SoundCloud (Invisível) */}
+      <div style={{ position: 'absolute', opacity: 0.01, pointerEvents: 'none' }}>
+        {currentSong.source === 'soundcloud' && (
+          <iframe 
+            id="sc-widget"
+            width="100%" 
+            height="166" 
+            scrolling="no" 
+            frameBorder="no" 
+            allow="autoplay" 
+            src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(currentSong.sourceId)}&auto_play=true`}
+          ></iframe>
         )}
       </div>
 

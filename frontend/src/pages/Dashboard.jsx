@@ -163,6 +163,15 @@ export default function Dashboard() {
                 />
                 <h3 style={{ marginBottom: '0.25rem', fontSize: '1.1rem' }}>{currentSong.title}</h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Pedido por: <strong style={{ color: 'var(--primary)' }}>{currentSong.requestedBy}</strong></p>
+                <button 
+                  className="btn btn-outline" 
+                  style={{ marginTop: '1rem', width: '100%', borderColor: '#ff4444', color: '#ff4444' }}
+                  onClick={async () => {
+                    await fetch(`${BACKEND_URL}/api/queue/skip`, { method: 'POST' });
+                  }}
+                >
+                  Pular Música ⏭️
+                </button>
               </div>
             ) : (
               <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem 0' }}>Nenhuma música tocando.</p>

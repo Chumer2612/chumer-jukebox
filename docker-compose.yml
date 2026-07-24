@@ -10,7 +10,7 @@ services:
     ports:
       - "4000:4000"
     volumes:
-      - ./backend/data:/usr/src/app/data
+      - ./backend/data:/app/data
     environment:
       - PORT=4000
       - YOUTUBE_API_KEY=AIzaSyD9vQBudDxsmVcoygYyhLBeLIGrnS87Gvw

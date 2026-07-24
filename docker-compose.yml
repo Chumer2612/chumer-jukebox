@@ -1,0 +1,129 @@
+services:
+  gateway:
+    build:
+      context: ./infra/gateway
+    ports:
+      - "127.0.0.1:18080:80"
+    networks:
+      - musicbot_edge
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  web:
+    build:
+      context: ./apps/web
+    environment:
+      - NEXT_PUBLIC_API_URL=${APP_PUBLIC_URL}/api
+    networks:
+      - musicbot_edge
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  api:
+    build:
+      context: ./apps/api
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://musicbot:musicbot_dev@postgres:5432/musicbot}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - JWT_SECRET=${JWT_SECRET:-dev_secret}
+    networks:
+      - musicbot_edge
+      - musicbot_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  worker:
+    build:
+      context: ./apps/worker
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://musicbot:musicbot_dev@postgres:5432/musicbot}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+    networks:
+      - musicbot_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-musicbot}
+      - POSTGRES_USER=${POSTGRES_USER:-musicbot}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-musicbot_dev}
+    volumes:
+      - musicbot_postgres_data:/var/lib/postgresql/data
+    networks:
+      - musicbot_internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-musicbot} -d ${POSTGRES_DB:-musicbot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - musicbot_redis_data:/data
+    networks:
+      - musicbot_internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  musicbot_edge:
+    name: musicbot_edge
+    driver: bridge
+  musicbot_internal:
+    name: musicbot_internal
+    driver: bridge
+    internal: true
+
+volumes:
+  musicbot_postgres_data:
+  musicbot_redis_data:
+  musicbot_uploads:
+  musicbot_backups:

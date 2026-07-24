@@ -21,6 +21,15 @@ export default function Dashboard() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [progress, setProgress] = useState(0);
 
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = (message) => {
+    setToastMessage(message);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3000);
+  };
+
   useEffect(() => {
     socket.on('state-update', (state) => {
       setQueue(state.queue);
@@ -70,13 +79,13 @@ export default function Dashboard() {
       const data = await res.json();
       setSearchResults(data.results || []);
     } catch (err) {
-      alert('Erro ao buscar a música.');
+      showToast('Erro ao buscar a música.');
       setSearchResults([]);
     } finally { setIsSearching(false); }
   };
 
   const handleAddToQueue = async (song) => {
-    if (!userName.trim()) return alert('Digite seu nome primeiro!');
+    if (!userName.trim()) return showToast('Digite seu nome primeiro!');
     try {
       let res;
       try {
@@ -91,8 +100,8 @@ export default function Dashboard() {
         });
       }
       const data = await res.json();
-      if (res.ok) { alert('Adicionada!'); setSearchResults([]); setSearchQuery(''); } 
-      else alert(`Erro: ${data.error}`);
+      if (res.ok) { showToast('Adicionada à fila!'); setSearchResults([]); setSearchQuery(''); } 
+      else showToast(`Erro: ${data.error}`);
     } catch (err) { console.error(err); }
   };
 
@@ -100,13 +109,15 @@ export default function Dashboard() {
     if (isAdmin) {
       setIsAdmin(false);
       localStorage.removeItem('jukebox_admin');
+      showToast('Modo Streamer Desativado');
       return;
     }
     const pwd = prompt('Senha de Streamer:');
     if (pwd === '@rthuR2612') {
       setIsAdmin(true);
       localStorage.setItem('jukebox_admin', pwd);
-    } else if (pwd !== null) alert('Incorreta!');
+      showToast('Modo Streamer Ativado!');
+    } else if (pwd !== null) showToast('Senha Incorreta!');
   };
 
   const adminCommand = async (endpoint, payload = {}) => {
@@ -226,6 +237,32 @@ export default function Dashboard() {
       {isAdmin && !isCheckingConnection && !isConnected && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
           <a href={`${BACKEND_URL}/api/spotify/login`} style={{ color: '#1db954', textDecoration: 'none', fontWeight: 'bold' }}>[Streamer] Conectar Spotify</a>
+        </div>
+      )}
+
+      {toastMessage && (
+        <div 
+          className="animate-fade-in"
+          style={{
+            position: 'fixed',
+            bottom: '20px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(30, 30, 30, 0.95)',
+            border: '1px solid var(--glass-border)',
+            padding: '12px 24px',
+            borderRadius: '50px',
+            color: 'white',
+            fontWeight: 'bold',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
+        >
+          <div style={{ width: '8px', height: '8px', background: 'var(--primary)', borderRadius: '50%' }}></div>
+          {toastMessage}
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ services:
       - SPOTIFY_CLIENT_ID=8f6ff5f5250b4a66a8ebe2a875121ccf
       - SPOTIFY_CLIENT_SECRET=1abbc46144fb41b2ae12c30e48d34584
       - SPOTIFY_REDIRECT_URI=https://api.jukebox.chumer.online/api/spotify/callback
+      - FORCE_REBUILD=1
     networks:
       - chumer-network
 

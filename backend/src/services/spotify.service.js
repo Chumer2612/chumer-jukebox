@@ -1,4 +1,8 @@
 const axios = require('axios');
+const fs = require('fs');
+const path = require('path');
+
+const tokenPath = path.join(__dirname, '..', '..', 'data', 'token.json');
 
 let spotifyTokens = {
   access: null,
@@ -6,12 +10,30 @@ let spotifyTokens = {
   expiresAt: 0
 };
 
+// Tenta carregar tokens do disco ao iniciar
+try {
+  if (fs.existsSync(tokenPath)) {
+    const data = fs.readFileSync(tokenPath, 'utf8');
+    spotifyTokens = JSON.parse(data);
+    console.log('Tokens carregados do disco com sucesso.');
+  }
+} catch (e) {
+  console.log('Nenhum token salvo encontrado.');
+}
+
 const getTokens = () => spotifyTokens;
 
 const setTokens = (access, refresh, expiresIn) => {
   spotifyTokens.access = access;
   if (refresh) spotifyTokens.refresh = refresh;
   spotifyTokens.expiresAt = Date.now() + (expiresIn * 1000);
+  
+  // Salva no disco
+  try {
+    fs.writeFileSync(tokenPath, JSON.stringify(spotifyTokens), 'utf8');
+  } catch (e) {
+    console.error('Erro ao salvar token no disco:', e.message);
+  }
 };
 
 const getValidSpotifyToken = async () => {

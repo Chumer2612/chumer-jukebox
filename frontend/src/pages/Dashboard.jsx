@@ -18,6 +18,8 @@ export default function Dashboard() {
   const [isSearching, setIsSearching] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
 
+  const [isCheckingConnection, setIsCheckingConnection] = useState(true);
+
   useEffect(() => {
     socket.on('state-update', (state) => {
       setQueue(state.queue);
@@ -32,7 +34,8 @@ export default function Dashboard() {
           setIsConnected(true);
         }
       })
-      .catch(err => console.error('Erro ao checar spotify:', err));
+      .catch(err => console.error('Erro ao checar spotify:', err))
+      .finally(() => setIsCheckingConnection(false));
 
     return () => {
       socket.off('state-update');
@@ -187,7 +190,7 @@ export default function Dashboard() {
         </aside>
       </div>
 
-      {!isConnected && (
+      {!isCheckingConnection && !isConnected && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
           <a href={`${BACKEND_URL}/api/spotify/login`} style={{ color: '#1db954', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 'bold' }}>
             [Streamer] Conectar Spotify Premium

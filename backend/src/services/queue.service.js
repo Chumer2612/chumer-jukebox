@@ -7,6 +7,7 @@ const getCurrentSong = () => currentSong;
 const addSong = (song, requestedBy) => {
   const newSong = {
     ...song,
+    sourceId: song.id, // Preserva o ID original do Spotify para comparar depois
     id: Date.now() + Math.random().toString(36).substring(7),
     requestedBy
   };

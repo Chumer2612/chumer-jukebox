@@ -53,7 +53,7 @@ module.exports = (io) => {
       let songEnded = false;
       
       // Se a música atual no Spotify for diferente da nossa, ou se parou no início (0ms)
-      if (state.item && state.item.id !== current.id) {
+      if (state.item && state.item.id !== current.sourceId) {
         songEnded = true;
       } else if (!state.is_playing && state.progress_ms === 0) {
         songEnded = true;

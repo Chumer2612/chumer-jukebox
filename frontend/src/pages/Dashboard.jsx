@@ -140,12 +140,34 @@ export default function Dashboard() {
     } else if (pwd !== null) showToast('Senha Incorreta!');
   };
 
+  const [isAdminCommanding, setIsAdminCommanding] = useState(false);
+
   const adminCommand = async (endpoint, payload = {}) => {
-    await fetch(`${BACKEND_URL}/api/queue/${endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: '@rthuR2612', ...payload })
-    });
+    if (isAdminCommanding) return;
+    setIsAdminCommanding(true);
+    try {
+      try {
+        await fetch(`${BACKEND_URL}/api/queue/${endpoint}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: '@rthuR2612', ...payload })
+        });
+      } catch (e) {
+        // Retry delay para firewall
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await fetch(`${BACKEND_URL}/api/queue/${endpoint}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: '@rthuR2612', ...payload })
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Erro de conexão no comando admin.');
+    } finally {
+      // Cooldown de 500ms para evitar spam
+      setTimeout(() => setIsAdminCommanding(false), 500);
+    }
   };
 
   const formatTime = (secs) => `${Math.floor(secs / 60)}:${Math.floor(secs % 60).toString().padStart(2, '0')}`;
@@ -230,13 +252,13 @@ export default function Dashboard() {
                 {isAdmin && (
                   <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                      <button className="btn btn-outline" style={{ flex: 1, padding: '0.5rem' }} onClick={() => adminCommand('play')}>
+                      <button className="btn btn-outline" style={{ flex: 1, padding: '0.5rem', opacity: isAdminCommanding ? 0.5 : 1 }} onClick={() => adminCommand('play')} disabled={isAdminCommanding}>
                         <Play size={18} />
                       </button>
-                      <button className="btn btn-outline" style={{ flex: 1, padding: '0.5rem' }} onClick={() => adminCommand('pause')}>
+                      <button className="btn btn-outline" style={{ flex: 1, padding: '0.5rem', opacity: isAdminCommanding ? 0.5 : 1 }} onClick={() => adminCommand('pause')} disabled={isAdminCommanding}>
                         <Pause size={18} />
                       </button>
-                      <button className="btn btn-outline" style={{ flex: 1, padding: '0.5rem' }} onClick={() => adminCommand('skip')}>
+                      <button className="btn btn-outline" style={{ flex: 1, padding: '0.5rem', opacity: isAdminCommanding ? 0.5 : 1 }} onClick={() => adminCommand('skip')} disabled={isAdminCommanding}>
                         <SkipForward size={18} />
                       </button>
                     </div>

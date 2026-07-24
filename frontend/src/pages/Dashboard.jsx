@@ -126,20 +126,22 @@ export default function Dashboard() {
   return (
     <div className="app-container">
       <header style={{ textAlign: 'center', marginBottom: '2rem', position: 'relative' }}>
-        <button 
-          onClick={handleAdminAuth}
-          style={{ 
-            position: 'absolute', top: 0, right: 0, 
-            background: 'none', border: 'none', 
-            color: isAdmin ? '#1db954' : 'rgba(255,255,255,0.3)', 
-            cursor: 'pointer' 
-          }}
-          title={isAdmin ? "Modo Streamer Ativo (Sair)" : "Acesso Restrito"}
-        >
-          {isAdmin ? <Unlock size={24} /> : <Lock size={24} />}
-        </button>
-
-        <h1 className="animate-fade-in">Live Song Requests</h1>
+        <h1 className="animate-fade-in">
+          Live Song Requests
+          <button 
+            onClick={handleAdminAuth}
+            style={{ 
+              background: 'none', border: 'none', 
+              color: isAdmin ? '#1db954' : 'var(--text-muted)', 
+              cursor: 'pointer',
+              marginLeft: '1rem',
+              verticalAlign: 'middle'
+            }}
+            title={isAdmin ? "Modo Streamer Ativo (Sair)" : "Acesso Restrito"}
+          >
+            {isAdmin ? <Unlock size={28} /> : <Lock size={28} />}
+          </button>
+        </h1>
         <p style={{ color: 'var(--text-muted)' }}>Escolha as próximas músicas da live!</p>
       </header>
 

@@ -7,7 +7,11 @@ let BACKEND_URL = `http://${window.location.hostname}:4000`;
 if (window.location.hostname.includes('chumer.online')) {
   BACKEND_URL = 'https://api.jukebox.chumer.online';
 }
-const socket = io(BACKEND_URL);
+const socket = io(BACKEND_URL, {
+  transports: ['websocket'], // Força usar apenas websocket, evitando spam de long-polling
+  reconnectionDelay: 2000,
+  reconnectionAttempts: 10
+});
 
 export default function Dashboard() {
   const [queue, setQueue] = useState([]);

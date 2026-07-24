@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chumer-jukebox-backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+    networks:
+      - chumer-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chumer-jukebox-frontend
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+    depends_on:
+      - backend
+    networks:
+      - chumer-network
+
+networks:
+  chumer-network:
+    driver: bridge

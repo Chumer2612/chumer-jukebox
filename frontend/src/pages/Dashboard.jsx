@@ -3,7 +3,8 @@ import { io } from 'socket.io-client';
 import { Search, Play, Music, ListMusic, User } from 'lucide-react';
 
 // Conecta ao backend (porta 4000 de acordo com a Regra Global)
-const socket = io('http://localhost:4000');
+const BACKEND_URL = `http://${window.location.hostname}:4000`;
+const socket = io(BACKEND_URL);
 
 export default function Dashboard() {
   const [queue, setQueue] = useState([]);
@@ -30,7 +31,7 @@ export default function Dashboard() {
     
     setIsSearching(true);
     try {
-      const res = await fetch(`http://localhost:4000/api/search?q=${encodeURIComponent(searchQuery)}`);
+      const res = await fetch(`${BACKEND_URL}/api/search?q=${encodeURIComponent(searchQuery)}`);
       const data = await res.json();
       setSearchResults(data.results);
     } catch (err) {
@@ -46,7 +47,7 @@ export default function Dashboard() {
     }
     
     try {
-      const res = await fetch('http://localhost:4000/api/queue', {
+      const res = await fetch(`${BACKEND_URL}/api/queue`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ song, requestedBy: userName })

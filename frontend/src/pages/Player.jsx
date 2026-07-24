@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 
-const socket = io('http://localhost:4000');
+const BACKEND_URL = `http://${window.location.hostname}:4000`;
+const socket = io(BACKEND_URL);
 
 export default function Player() {
   const [currentSong, setCurrentSong] = useState(null);

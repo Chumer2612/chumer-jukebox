@@ -262,6 +262,8 @@ app.get('/api/search', async (req, res) => {
           durationSeconds: 212
         });
       }
+    }
+
     // Busca no SoundCloud
     try {
       const scResultsList = await scClient.search(q, 'track');

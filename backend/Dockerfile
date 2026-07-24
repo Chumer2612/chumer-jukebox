@@ -10,4 +10,4 @@ COPY . .
 # Expõe a porta 4000 (Regra Global)
 EXPOSE 4000
 
-CMD ["node", "index.js"]
+CMD ["npm", "start"]

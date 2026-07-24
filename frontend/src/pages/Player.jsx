@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-import YouTube from 'react-youtube';
 
 let BACKEND_URL = `http://${window.location.hostname}:4000`;
 if (window.location.hostname.includes('chumer.online')) {
@@ -10,17 +9,6 @@ const socket = io(BACKEND_URL);
 
 export default function Player() {
   const [currentSong, setCurrentSong] = useState(null);
-  const [spotifyDeviceId, setSpotifyDeviceId] = useState(null);
-  const playerRef = useRef(null); // Instância do Player do Spotify
-
-  // Função para pular para a próxima música
-  const playNext = async () => {
-    try {
-      await fetch(`${BACKEND_URL}/api/queue/skip`, { method: 'POST' });
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   useEffect(() => {
     socket.on('state-update', (state) => {
@@ -30,115 +18,59 @@ export default function Player() {
     return () => socket.off('state-update');
   }, []);
 
-  // Inicializa o Spotify SDK
-  useEffect(() => {
-    const initSpotify = async () => {
-      try {
-        const res = await fetch(`${BACKEND_URL}/api/spotify/token`);
-        const data = await res.json();
-        if (!data.token) return;
-
-        const script = document.createElement('script');
-        script.src = 'https://sdk.scdn.co/spotify-player.js';
-        script.async = true;
-        document.body.appendChild(script);
-
-        window.onSpotifyWebPlaybackSDKReady = () => {
-          const player = new window.Spotify.Player({
-            name: 'Chumer Jukebox OBS',
-            getOAuthToken: cb => { cb(data.token); },
-            volume: 1.0
-          });
-
-          player.addListener('ready', ({ device_id }) => {
-            console.log('Spotify pronto no device:', device_id);
-            setSpotifyDeviceId(device_id);
-          });
-
-          player.addListener('not_ready', ({ device_id }) => {
-            console.log('Device ID ficou offline', device_id);
-          });
-
-          player.addListener('player_state_changed', (state) => {
-            if (!state) return;
-            // Se pausou e a track está no final (posição 0 e não está tocando depois de ter tocado)
-            // A API de state changed do Spotify é meio chata para detectar fim exato, 
-            // mas o state.paused e state.position === 0 ou próximo a duration indica fim.
-            if (state.paused && state.position === 0 && state.restrictions.disallow_resuming_reasons && state.restrictions.disallow_resuming_reasons.length > 0) {
-              // Música terminou
-              playNext();
-            }
-          });
-
-          player.connect();
-          playerRef.current = player;
-        };
-      } catch (err) {
-        console.error('Erro ao inicializar Spotify:', err);
-      }
-    };
-
-    initSpotify();
-  }, []);
-
-  // Quando o currentSong mudar, tocar a música na respectiva plataforma
-  const lastPlayedRef = useRef(null);
-
-  useEffect(() => {
-    if (!currentSong) {
-      if (playerRef.current) playerRef.current.pause();
-      lastPlayedRef.current = null;
-      return;
-    }
-
-    // Só manda o Spotify tocar se for uma música NOVA, para evitar reiniciar do zero ao atualizar a fila
-    if (lastPlayedRef.current !== currentSong.id) {
-      lastPlayedRef.current = currentSong.id;
-      
-      if (currentSong.source === 'spotify' && spotifyDeviceId) {
-        fetch(`${BACKEND_URL}/api/spotify/play`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ device_id: spotifyDeviceId, uri: currentSong.url })
-        }).catch(console.error);
-      }
-    }
-
-  }, [currentSong, spotifyDeviceId]);
-
-  if (!currentSong) return null;
+  if (!currentSong) {
+    return (
+      <div style={{ padding: '2rem', textAlign: 'center', color: '#fff', fontFamily: 'sans-serif' }}>
+        <h2>Aguardando pedidos...</h2>
+      </div>
+    );
+  }
 
   return (
-    <div className="obs-player">
-
-      <div 
-        className="glass-panel animate-fade-in" 
-        style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '1rem',
-          maxWidth: '450px',
-          padding: '1rem',
-          background: 'rgba(15, 23, 42, 0.85)',
-          boxShadow: '0 8px 32px 0 rgba(0,0,0,0.8)'
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '20px',
+      background: 'rgba(20, 20, 20, 0.8)',
+      padding: '15px 25px',
+      borderRadius: '16px',
+      border: '1px solid rgba(255, 255, 255, 0.1)',
+      backdropFilter: 'blur(10px)',
+      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
+      width: 'fit-content',
+      fontFamily: 'sans-serif'
+    }}>
+      <img
+        src={currentSong.thumbnail}
+        alt="Capa"
+        style={{
+          width: '80px',
+          height: '80px',
+          borderRadius: '10px',
+          objectFit: 'cover',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
         }}
-      >
-        <img 
-          src={currentSong.thumbnail} 
-          alt="Capa" 
-          style={{ width: '80px', height: '80px', borderRadius: '8px', objectFit: 'cover' }} 
-        />
-        <div style={{ flex: 1, overflow: 'hidden' }}>
-          <div style={{ color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-            Tocando Agora
-          </div>
-          <div style={{ color: 'var(--text-color)', fontSize: '1.25rem', fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {currentSong.title}
-          </div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Pedido por: {currentSong.requestedBy}
-          </div>
-        </div>
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+        <h3 style={{ margin: 0, color: '#fff', fontSize: '1.2rem', fontWeight: 'bold' }}>
+          {currentSong.title}
+        </h3>
+        <p style={{ margin: 0, color: '#aaa', fontSize: '1rem' }}>
+          {currentSong.artist}
+        </p>
+        <span style={{
+          marginTop: '5px',
+          display: 'inline-block',
+          background: 'var(--primary)',
+          color: '#000',
+          padding: '2px 8px',
+          borderRadius: '4px',
+          fontSize: '0.8rem',
+          fontWeight: 'bold',
+          width: 'fit-content'
+        }}>
+          Pedido por: {currentSong.requestedBy}
+        </span>
       </div>
     </div>
   );

@@ -43,8 +43,26 @@ const getValidSpotifyToken = async () => {
   return spotifyTokens.access;
 };
 
+const playTrack = async (uri) => {
+  const token = await getValidSpotifyToken();
+  if (!token) return false;
+  
+  try {
+    await axios.put(
+      `https://api.spotify.com/v1/me/player/play`,
+      { uris: [uri] },
+      { headers: { 'Authorization': `Bearer ${token}` } }
+    );
+    return true;
+  } catch (e) {
+    console.error('Erro ao tocar música via Spotify API:', e.response?.data || e.message);
+    return false;
+  }
+};
+
 module.exports = {
   getTokens,
   setTokens,
-  getValidSpotifyToken
+  getValidSpotifyToken,
+  playTrack
 };

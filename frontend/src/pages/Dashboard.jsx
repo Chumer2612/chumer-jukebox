@@ -3,7 +3,10 @@ import { io } from 'socket.io-client';
 import { Search, Play, Music, ListMusic, User } from 'lucide-react';
 
 // Conecta ao backend (porta 4000 de acordo com a Regra Global)
-const BACKEND_URL = `http://${window.location.hostname}:4000`;
+let BACKEND_URL = `http://${window.location.hostname}:4000`;
+if (window.location.hostname.includes('chumer.online')) {
+  BACKEND_URL = 'https://api.jukebox.chumer.online';
+}
 const socket = io(BACKEND_URL);
 
 export default function Dashboard() {

@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import YouTube from 'react-youtube';
 
-const BACKEND_URL = `http://${window.location.hostname}:4000`;
+let BACKEND_URL = `http://${window.location.hostname}:4000`;
+if (window.location.hostname.includes('chumer.online')) {
+  BACKEND_URL = 'https://api.jukebox.chumer.online';
+}
 const socket = io(BACKEND_URL);
 
 export default function Player() {

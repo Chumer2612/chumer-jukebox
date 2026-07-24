@@ -189,7 +189,7 @@ export default function Dashboard() {
     <div className="app-container">
       <header style={{ textAlign: 'center', marginBottom: '2rem', position: 'relative' }}>
         <h1 className="animate-fade-in">
-          Live Song Requests
+          Jukebox do Chumer
           <button 
             onClick={handleAdminAuth}
             style={{ background: 'none', border: 'none', color: isAdmin ? '#1db954' : 'var(--text-muted)', cursor: 'pointer', marginLeft: '1rem', verticalAlign: 'middle' }}

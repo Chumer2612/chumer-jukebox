@@ -16,6 +16,10 @@ export default function Player() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
+    // Remove os fundos coloridos do body para ficar 100% transparente no OBS
+    document.body.style.background = 'transparent';
+    document.body.style.backgroundColor = 'transparent';
+
     socket.on('state-update', (state) => {
       setCurrentSong(prev => {
         // Se a música for nova (ID diferente), dispara a animação de aparecer
@@ -25,7 +29,11 @@ export default function Player() {
         return state.currentSong;
       });
     });
-    return () => socket.off('state-update');
+    return () => {
+      socket.off('state-update');
+      document.body.style.background = '';
+      document.body.style.backgroundColor = '';
+    };
   }, []);
 
   // Controla o tempo que o widget fica na tela

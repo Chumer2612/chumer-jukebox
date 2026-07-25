@@ -5,26 +5,53 @@ let BACKEND_URL = `http://${window.location.hostname}:4000`;
 if (window.location.hostname.includes('chumer.online')) {
   BACKEND_URL = 'https://api.jukebox.chumer.online';
 }
-const socket = io(BACKEND_URL);
+const socket = io(BACKEND_URL, {
+  transports: ['websocket'],
+  reconnectionDelay: 2000,
+  reconnectionAttempts: 10
+});
 
 export default function Player() {
   const [currentSong, setCurrentSong] = useState(null);
+  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     socket.on('state-update', (state) => {
-      setCurrentSong(state.currentSong);
+      setCurrentSong(prev => {
+        // Se a música for nova (ID diferente), dispara a animação de aparecer
+        if (!prev || (state.currentSong && prev.sourceId !== state.currentSong.sourceId)) {
+          setIsVisible(true);
+        }
+        return state.currentSong;
+      });
     });
-
     return () => socket.off('state-update');
   }, []);
 
-  if (!currentSong) {
-    return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: '#fff', fontFamily: 'sans-serif' }}>
-        <h2>Aguardando pedidos...</h2>
-      </div>
-    );
-  }
+  // Controla o tempo que o widget fica na tela
+  useEffect(() => {
+    let hideTimeout;
+    let reminderInterval;
+
+    if (isVisible) {
+      // Some após 12 segundos
+      hideTimeout = setTimeout(() => {
+        setIsVisible(false);
+      }, 12000);
+    } else if (currentSong) {
+      // Se tiver escondido mas tiver música tocando, volta a mostrar a cada 2 minutos como "lembrete"
+      reminderInterval = setTimeout(() => {
+        setIsVisible(true);
+      }, 120000);
+    }
+
+    return () => {
+      clearTimeout(hideTimeout);
+      clearTimeout(reminderInterval);
+    };
+  }, [isVisible, currentSong]);
+
+  if (!currentSong) return null;
 
   return (
     <div style={{
@@ -38,7 +65,14 @@ export default function Player() {
       backdropFilter: 'blur(10px)',
       boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
       width: 'fit-content',
-      fontFamily: 'sans-serif'
+      fontFamily: 'sans-serif',
+      // Animação de entrada e saída
+      transition: 'all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55)',
+      transform: isVisible ? 'translateX(0)' : 'translateX(-120%)',
+      opacity: isVisible ? 1 : 0,
+      position: 'absolute',
+      top: '20px',
+      left: '20px'
     }}>
       <img
         src={currentSong.thumbnail}
@@ -61,7 +95,7 @@ export default function Player() {
         <span style={{
           marginTop: '5px',
           display: 'inline-block',
-          background: 'var(--primary)',
+          background: '#1db954',
           color: '#000',
           padding: '2px 8px',
           borderRadius: '4px',

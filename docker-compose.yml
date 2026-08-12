@@ -8,7 +8,7 @@ services:
     container_name: chumer-jukebox-backend
     restart: unless-stopped
     ports:
-      - "4000:4000"
+      - "4100:4000"
     volumes:
       - ./backend/data:/app/data
     environment:
@@ -28,7 +28,7 @@ services:
     container_name: chumer-jukebox-frontend
     restart: unless-stopped
     ports:
-      - "4001:4001"
+      - "4101:4001"
     depends_on:
       - backend
     networks:

@@ -1,36 +1,20 @@
 version: '3.8'
 
 services:
-  backend:
+  jukebox:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: chumer-jukebox-backend
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: chumer-jukebox
     restart: unless-stopped
     ports:
-      - "4100:4000"
+      - "${HOST_PORT:-4100}:4000"
     volumes:
-      - ./backend/data:/app/data
+      - ./backend/data:/app/backend/data
+    env_file:
+      - .env
     environment:
       - PORT=4000
-      - YOUTUBE_API_KEY=AIzaSyD9vQBudDxsmVcoygYyhLBeLIGrnS87Gvw
-      - SPOTIFY_CLIENT_ID=8f6ff5f5250b4a66a8ebe2a875121ccf
-      - SPOTIFY_CLIENT_SECRET=1abbc46144fb41b2ae12c30e48d34584
-      - SPOTIFY_REDIRECT_URI=https://api.jukebox.chumer.online/api/spotify/callback
-      - FORCE_REBUILD=1
-    networks:
-      - chumer-network
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: chumer-jukebox-frontend
-    restart: unless-stopped
-    ports:
-      - "4101:4001"
-    depends_on:
-      - backend
     networks:
       - chumer-network
 

@@ -1,13 +1,14 @@
-FROM node:18
+FROM node:22-alpine
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm install --omit=dev
 
-COPY . .
+COPY index.js ./
+COPY backend/src ./backend/src
+COPY frontend/dist ./frontend/dist
 
-# Expõe a porta 4000 (Regra Global)
 EXPOSE 4000
 
 CMD ["npm", "start"]

@@ -4,11 +4,8 @@ module.exports = (io) => {
   io.on('connection', (socket) => {
     console.log('Novo cliente conectado:', socket.id);
 
-    // Envia o estado atual assim que conectar
-    socket.emit('state-update', {
-      queue: queueService.getQueue(),
-      currentSong: queueService.getCurrentSong()
-    });
+    // Envia o estado completo assim que conectar
+    socket.emit('state-update', queueService.getState());
 
     socket.on('disconnect', () => {
       console.log('Cliente desconectado:', socket.id);

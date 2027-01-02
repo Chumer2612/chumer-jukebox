@@ -39,6 +39,7 @@ app.get('/api/health', async (req, res) => {
     uptime: Math.floor(process.uptime()),
     spotifyConfigured: spotifyService.isConfigured(),
     spotifyConnected: Boolean(token),
+    spotifyRateLimit: spotifyService.getRateLimitInfo(),
     adminConfigured: isAdminConfigured()
   });
 });

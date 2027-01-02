@@ -315,10 +315,28 @@ export default function Dashboard() {
 
   const handleCopyObsUrl = () => {
     const obsUrl = `${window.location.origin}/obs-player`;
-    navigator.clipboard
-      .writeText(obsUrl)
-      .then(() => showToast('Link do Widget OBS copiado!'))
-      .catch(() => showToast(obsUrl));
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(obsUrl)
+        .then(() => showToast('Link do Widget OBS copiado!'))
+        .catch(() => showToast(`Link OBS: ${obsUrl}`));
+      return;
+    }
+
+    // Fallback para conexões HTTP (onde navigator.clipboard é undefined)
+    try {
+      const input = document.createElement('textarea');
+      input.value = obsUrl;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+      showToast('Link do Widget OBS copiado!');
+    } catch {
+      showToast(`Link OBS: ${obsUrl}`);
+    }
   };
 
   const formatTime = (secs) => {

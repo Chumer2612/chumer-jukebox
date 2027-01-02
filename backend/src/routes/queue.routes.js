@@ -5,17 +5,58 @@ const spotifyService = require('../services/spotify.service');
 const { requireAdmin } = require('../services/auth.service');
 
 module.exports = (io) => {
-  let stateMonitor = null;
+  let monitorTimer = null;
   let lastPlayCommandAt = 0;
-  let isPolling = false;
+  let isChecking = false;
+  let consecutiveNoContent = 0;
 
   const broadcastState = () => {
     io.emit('state-update', queueService.getState());
   };
 
-  const playCurrentSong = async () => {
-    const song = queueService.getCurrentSong();
+  const clearMonitor = () => {
+    if (monitorTimer) {
+      clearTimeout(monitorTimer);
+      monitorTimer = null;
+    }
+  };
 
+  const computeNextDelayMs = (current) => {
+    if (!current || current.source !== 'spotify') return null;
+    if (!current.isPlaying) return null; // Pausado = 0 chamadas à API
+    if (queueService.getLastPlayerError()) return null;
+
+    const elapsedMs = (current.progressMs || 0) + (current.sampledAt ? Date.now() - current.sampledAt : 0);
+    const durationMs = (current.durationSeconds || 0) * 1000;
+
+    if (durationMs > 0) {
+      const remainingMs = durationMs - elapsedMs;
+      if (remainingMs <= 0) return 3500;
+      if (remainingMs <= 12000) {
+        // Perto do fim da faixa: checa logo após o término estimado
+        return Math.max(3000, Math.min(remainingMs + 1500, 5000));
+      }
+      // Durante a música: checa só a cada 30s (ou 8s antes do fim) para economizar ~90% da cota do Spotify
+      return Math.min(30000, Math.max(8000, remainingMs - 8000));
+    }
+
+    return 20000;
+  };
+
+  const scheduleMonitor = (explicitDelayMs = null) => {
+    clearMonitor();
+    const current = queueService.getCurrentSong();
+    const delayMs = explicitDelayMs ?? computeNextDelayMs(current);
+    if (delayMs === null) return;
+
+    monitorTimer = setTimeout(runPlaybackCheck, delayMs);
+  };
+
+  const playCurrentSong = async () => {
+    clearMonitor();
+    consecutiveNoContent = 0;
+
+    const song = queueService.getCurrentSong();
     if (!song) {
       queueService.setLastPlayerError(null);
       return { ok: true };
@@ -35,63 +76,97 @@ module.exports = (io) => {
         return result;
       }
       queueService.setLastPlayerError(null);
+      scheduleMonitor();
     }
 
     return { ok: true };
   };
 
-  const startMonitor = () => {
-    if (stateMonitor) return;
+  const runPlaybackCheck = async () => {
+    monitorTimer = null;
+    if (isChecking) return;
+    isChecking = true;
 
-    stateMonitor = setInterval(async () => {
-      if (isPolling) return;
-      isPolling = true;
+    try {
+      const current = queueService.getCurrentSong();
+      if (!current || current.source !== 'spotify' || !current.isPlaying) return;
+      if (queueService.getLastPlayerError()) return;
 
-      try {
-        const current = queueService.getCurrentSong();
-        if (!current || current.source !== 'spotify') return;
-
-        // Se o play falhou (ex: Spotify fechado), não pula automaticamente — aguarda retry ou skip do streamer
-        if (queueService.getLastPlayerError()) return;
-
-        // Dá tempo para a API do Spotify refletir o comando de play recém-enviado
-        if (Date.now() - lastPlayCommandAt < 4000) return;
-
-        const state = await spotifyService.getPlaybackState();
-        if (!state) return;
-
-        if (typeof state.device?.volume_percent === 'number') {
-          queueService.setVolumePercent(state.device.volume_percent);
-        }
-
-        current.progressMs = state.progress_ms;
-        current.isPlaying = state.is_playing;
-        current.sampledAt = Date.now();
-
-        let songEnded = false;
-        if (state.item && state.item.id !== current.sourceId) {
-          songEnded = true;
-        } else if (!state.is_playing && state.progress_ms === 0) {
-          songEnded = true;
-        }
-
-        if (songEnded) {
-          const next = queueService.playNext();
-          if (next) {
-            await playCurrentSong();
-          } else {
-            queueService.setLastPlayerError(null);
-          }
-        }
-
-        broadcastState();
-      } finally {
-        isPolling = false;
+      if (Date.now() - lastPlayCommandAt < 4000) {
+        scheduleMonitor(4000);
+        return;
       }
-    }, 3000);
-  };
 
-  startMonitor();
+      const playback = await spotifyService.getPlaybackState();
+
+      if (!playback.ok) {
+        if (playback.reason === 'RATE_LIMITED') {
+          current.isPlaying = false;
+          queueService.setLastPlayerError(
+            playback.message || 'Cota/limite da API do Spotify atingido. Checagem pausada automaticamente.'
+          );
+          broadcastState();
+          return;
+        }
+
+        if (playback.reason === 'NO_CONTENT') {
+          consecutiveNoContent += 1;
+          if (consecutiveNoContent >= 2) {
+            // Spotify fechado ou inativo: para de gastar cota até o streamer retomar
+            current.isPlaying = false;
+            queueService.setLastPlayerError(
+              'Spotify está fechado ou inativo. Abra o Spotify e clique em "Tentar novamente".'
+            );
+            broadcastState();
+            return;
+          }
+          scheduleMonitor(15000);
+          return;
+        }
+
+        // Erro temporário de rede: tenta de novo com folga
+        scheduleMonitor(20000);
+        return;
+      }
+
+      consecutiveNoContent = 0;
+      const state = playback.data;
+
+      if (typeof state.device?.volume_percent === 'number') {
+        queueService.setVolumePercent(state.device.volume_percent);
+      }
+
+      current.progressMs = state.progress_ms;
+      current.isPlaying = state.is_playing;
+      current.sampledAt = Date.now();
+
+      let songEnded = false;
+      if (state.item && state.item.id !== current.sourceId) {
+        songEnded = true;
+      } else if (!state.is_playing && state.progress_ms === 0) {
+        songEnded = true;
+      }
+
+      if (songEnded) {
+        const next = queueService.playNext();
+        if (next) {
+          await playCurrentSong();
+        } else {
+          queueService.setLastPlayerError(null);
+          clearMonitor();
+        }
+      } else if (state.is_playing) {
+        scheduleMonitor();
+      } else {
+        // Streamer pausou diretamente no app do Spotify -> para polling para economizar cota
+        clearMonitor();
+      }
+
+      broadcastState();
+    } finally {
+      isChecking = false;
+    }
+  };
 
   // Público: pedir música
   router.post('/', async (req, res) => {
@@ -116,12 +191,22 @@ module.exports = (io) => {
 
   // Admin: controles do player
   router.post('/play', requireAdmin, async (req, res) => {
+    const rl = spotifyService.getRateLimitInfo();
+    if (rl.limited) {
+      return res.status(429).json({
+        success: false,
+        error: `Cota/limite da API do Spotify ativa (${rl.reason}). Aguarde antes de tentar novamente.`
+      });
+    }
+
     const ok = await spotifyService.resumeTrack();
     const current = queueService.getCurrentSong();
     if (ok && current) {
+      consecutiveNoContent = 0;
       current.isPlaying = true;
       current.sampledAt = Date.now();
       queueService.setLastPlayerError(null);
+      scheduleMonitor();
       broadcastState();
     }
     res.json({ success: ok });
@@ -136,6 +221,7 @@ module.exports = (io) => {
       }
       current.isPlaying = false;
       current.sampledAt = Date.now();
+      clearMonitor();
       broadcastState();
     }
     res.json({ success: ok });
@@ -148,6 +234,7 @@ module.exports = (io) => {
     if (ok && current) {
       current.progressMs = positionMs;
       current.sampledAt = Date.now();
+      if (current.isPlaying) scheduleMonitor();
       broadcastState();
     }
     res.json({ success: ok });
@@ -180,6 +267,7 @@ module.exports = (io) => {
     if (next) {
       await playCurrentSong();
     } else {
+      clearMonitor();
       queueService.setLastPlayerError(null);
       await spotifyService.pauseTrack();
     }
